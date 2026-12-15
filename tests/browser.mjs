@@ -1,0 +1,154 @@
+// Exercise the distributed file without a web server, with networking disabled.
+import { chromium } from 'playwright';
+import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import assert from 'node:assert/strict';
+
+const browser = await chromium.launch();
+const work = await mkdtemp(join(tmpdir(), 'recount-relay-'));
+const errors = [],
+  requests = [];
+try {
+  const context = await browser.newContext({
+    offline: true,
+    viewport: { width: 1360, height: 1110 },
+    acceptDownloads: true,
+  });
+  context.on('request', (r) => {
+    if (/^https?:/.test(r.url())) requests.push(r.url());
+  });
+  context.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)));
+  const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  const open = async (p, f) => p.goto(pathToFileURL(resolve(f)).href);
+  const click = async (p, name) => p.getByRole('button', { name, exact: true }).click();
+  const save = async (p, name, file) => {
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 7000 }), click(p, name)]);
+    const out = join(work, file);
+    await dl.saveAs(out);
+    return out;
+  };
+  const fits = async (p) =>
+    assert.ok(
+      await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'Page overflows',
+    );
+  await open(page, 'dist/Recount-Relay.html');
+  await page.getByText('1–7 of 7 rows').waitFor();
+  await fits(page);
+  if (process.argv.includes('--screenshots'))
+    await page.screenshot({ path: 'docs/comparison.png', fullPage: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await fits(page);
+  await click(page, 'Show locations');
+  await page.getByText('1–2 of 2 rows').waitFor();
+  assert.equal(await page.locator('#rows tr').count(), 2);
+  const filtered = await save(page, 'Export CSV', 'changes.csv');
+  assert.equal((await readFile(filtered, 'utf8')).trim().split('\n').length, 3);
+  await click(page, 'Details for 00142 A-01');
+  await page.getByText('after.csv · records 4 · quantity 42').waitFor();
+  await click(page, 'Close');
+  await click(page, 'Create blind worksheet');
+  const sheet = await save(page, 'Download worksheet', 'sheet.html');
+  const workerPage = await context.newPage();
+  await workerPage.setViewportSize({ width: 390, height: 850 });
+  await open(workerPage, sheet);
+  await fits(workerPage);
+  const payload = JSON.parse(await workerPage.locator('#packet').textContent());
+  assert.deepEqual(Object.keys(payload).sort(), ['scope', 'tasks']);
+  assert.deepEqual(payload.tasks, [
+    ['00142', 'A-01'],
+    ['00307', 'A-02'],
+    ['00142', 'B-03'],
+    ['01254', 'B-05'],
+    ['00732', 'C-02'],
+    ['00824', 'D-12'],
+  ]);
+  assert.doesNotMatch(
+    await readFile(sheet, 'utf8'),
+    /before\.csv|after\.csv|Repeated key|0?1032,D-01/,
+  );
+  assert.equal(await workerPage.locator('#tasks input').count(), 6);
+  const first = workerPage.getByLabel(/00142.*A-01/);
+  await first.fill('-8');
+  assert.ok(await workerPage.locator('#return').isDisabled());
+  await first.fill('42');
+  await workerPage.locator('#find').fill('C-02');
+  await workerPage.getByLabel(/00732/).fill('0');
+  await workerPage.locator('#find').fill('');
+  assert.equal(await first.inputValue(), '42');
+  await workerPage.locator('#find').blur();
+  if (process.argv.includes('--screenshots'))
+    await workerPage.screenshot({ path: 'docs/worksheet.png', fullPage: true });
+  const returned = await save(workerPage, 'Download counts', 'counts.json');
+  await page.locator('#reply').setInputFiles(returned);
+  await page.getByText('Agrees with after').waitFor();
+  await page.getByText('Different count').waitFor();
+  assert.equal(await page.locator('#rows tr').count(), 2);
+  await fits(page);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  page.on('dialog', (d) => d.accept());
+  await click(page, 'Compare your files');
+  const csv = async (name, body) => {
+    const f = join(work, name);
+    await writeFile(f, body);
+    return f;
+  };
+  const before = await csv(
+    'old.csv',
+    'Item,Qty,Internal\n001,142881,private-other-field\n001,2,extra\nx,0,zero\n',
+  );
+  const after = await csv(
+    'latest.tsv',
+    'Item\tCount\tPrivate\n001\t142880\tpersonal\nx\t0\tother\n',
+  );
+  await page.locator('#old').setInputFiles(before);
+  await page.locator('#new').setInputFiles(after);
+  await page.locator('#sum').check();
+  await click(page, 'Compare counts');
+  await page.getByText('-3', { exact: true }).waitFor();
+  await page.locator('#reply').setInputFiles(returned);
+  await page.getByText(/Wrong worksheet/).waitFor();
+  await click(page, 'Create blind worksheet');
+  const other = await save(page, 'Download worksheet', 'other.html');
+  assert.doesNotMatch(
+    await readFile(other, 'utf8'),
+    /142881|142883|142880|private-other-field|old\.csv|latest\.tsv|personal/,
+  );
+  await click(page, 'Close files');
+  const scriptText = '</script><em>sample</em>';
+  const a = await csv('a.csv', 'Item,Qty\n' + scriptText + ',1');
+  const b = await csv('b.csv', 'Item,Qty\n' + scriptText + ',3');
+  await page.locator('#old').setInputFiles(a);
+  await page.locator('#new').setInputFiles(b);
+  await click(page, 'Compare counts');
+  await page.getByText(scriptText, { exact: true }).waitFor();
+  await click(page, 'Create blind worksheet');
+  await open(workerPage, await save(page, 'Download worksheet', 'literal.html'));
+  await workerPage.getByText(scriptText, { exact: true }).waitFor();
+  assert.equal(await workerPage.locator('em').count(), 0);
+  await click(page, 'Close files');
+  const lines = Array.from({ length: 100000 }, (_, i) => i + ',1');
+  const largeA = await csv('large-a.csv', 'SKU,Quantity\n' + lines.join('\n'));
+  lines[0] = '0,3';
+  const largeB = await csv('large-b.csv', 'SKU,Quantity\n' + lines.reverse().join('\n'));
+  await page.locator('#old').setInputFiles(largeA);
+  await page.locator('#new').setInputFiles(largeB);
+  await click(page, 'Compare counts');
+  await page.getByText('99,999', { exact: true }).waitFor({ timeout: 30000 });
+  await page.getByText('+2', { exact: true }).waitFor();
+  await page.locator('#filter').selectOption('all');
+  await page.getByText('1–25 of 100,000 rows').waitFor();
+  await click(page, 'Next');
+  await page.getByText('26–50 of 100,000 rows').waitFor();
+  assert.deepEqual(requests, []);
+  assert.deepEqual(errors, []);
+  console.log(
+    'Offline browser check passed: mobile layout, filters, CSV, worksheet, import, scope mismatch, 100,000 rows and no HTTP requests.',
+  );
+} finally {
+  await browser.close();
+  await rm(work, { recursive: true, force: true });
+}

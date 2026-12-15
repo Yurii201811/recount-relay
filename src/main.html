@@ -1,0 +1,206 @@
+<header>
+  <div class="wrap bar">
+    {{logo}}
+    <div class="right">
+      <span class="offline"
+        ><svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+        >
+          <rect x="4" y="9" width="12" height="9" rx="2" />
+          <path d="M6.5 9V6a3.5 3.5 0 0 1 7 0v3" /></svg
+        >Runs offline</span
+      >
+      <button id="guide" class="quiet">How it works</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="titlebar">
+    <div>
+      <p class="eyebrow" id="mode">Sample inventory</p>
+      <h1>Inventory comparison</h1>
+    </div>
+    <div class="buttons">
+      <button id="reset" hidden>Close files</button
+      ><button id="choose" class="primary">Compare your files</button>
+    </div>
+  </div>
+  <div id="progress" role="status">Reading sample files…</div>
+  <p id="notice" role="alert" hidden></p>
+  <section id="setup" hidden>
+    <h2>Choose two exports</h2>
+    <p>
+      Use UTF-8 CSV or TSV files with headers, up to 24 MiB each. Export Excel sheets as CSV first.
+    </p>
+    <div class="pair">
+      <fieldset>
+        <legend>Before</legend>
+        <input type="file" accept=".csv,.tsv,.txt" id="old" aria-label="Before file" />
+      </fieldset>
+      <fieldset>
+        <legend>After</legend>
+        <input type="file" accept=".csv,.tsv,.txt" id="new" aria-label="After file" />
+      </fieldset>
+    </div>
+    <p>
+      Files stay in this tab. Closing it discards your comparison. Keep the originals for importing
+      recounts.
+    </p>
+  </section>
+  <form id="mapping" hidden>
+    <h2>Match columns</h2>
+    <p>
+      Match the same units and counting period. IDs and locations must match exactly, including
+      spaces and case.
+    </p>
+    <div class="pair" id="columns"></div>
+    <label class="check"
+      ><input type="checkbox" id="sum" /> Sum repeated rows for each item and location</label
+    >
+    <p>
+      Leave this off to flag duplicates for review. Quantities use a decimal point and up to six
+      decimal places.
+    </p>
+    <div class="buttons">
+      <button type="submit" class="primary">Compare counts</button
+      ><button id="cancel" type="button">Cancel</button>
+    </div>
+  </form>
+  <section id="results" hidden aria-label="Comparison results">
+    <div class="fileline">
+      <div class="filepair" id="sources"></div>
+      <button class="link" id="edit">Edit matching</button>
+    </div>
+    <div class="metrics" id="metrics" role="group" aria-label="Filter by result"></div>
+    <div id="insight" hidden>
+      <div><b id="offsetTitle"></b><span id="offsetText"></span></div>
+      <button id="offsetFilter" class="link">Show locations</button>
+    </div>
+    <div class="actions">
+      <div>
+        <h2>Count differences</h2>
+        <p id="subhead"></p>
+      </div>
+      <div class="buttons">
+        <button id="importBtn">Import counts</button
+        ><input type="file" id="reply" hidden accept=".json" />
+        <button id="send" class="primary">Create blind worksheet</button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <select id="filter" aria-label="Filter results"></select>
+      <input
+        type="search"
+        aria-label="Search item or location"
+        id="search"
+        placeholder="Search item or location"
+      />
+      <button class="link" id="csv">
+        <svg
+          width="17"
+          height="17"
+          aria-hidden="true"
+          viewBox="0 0 18 18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M9 2v9m-4-4 4 4 4-4M3 12v3h12v-3" /></svg
+        >Export CSV
+      </button>
+    </div>
+    <div class="tablebox">
+      <table>
+        <thead>
+          <tr>
+            <th>Item ID</th>
+            <th>Location</th>
+            <th>Status</th>
+            <th class="number">Before</th>
+            <th class="number">After</th>
+            <th class="number">Change</th>
+            <th>Recount</th>
+            <th><span class="sr">Details</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="empty" hidden id="empty">
+        No matching rows. Change the filter or clear your search.
+      </p>
+      <div class="pager">
+        <span id="range" role="status"></span>
+        <div class="buttons">
+          <button id="prev">Previous</button><button id="next">Next</button>
+        </div>
+      </div>
+    </div>
+    <p class="explain">
+      A dash means a value is unavailable. A missing row is never treated as zero. Open a row for
+      source records.
+    </p>
+  </section>
+</main>
+<footer class="wrap">
+  <span>Recount Relay · v{{version}}</span><span>Local files only · No automatic adjustments</span>
+</footer>
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">How it works</h2>
+  <ol>
+    <li>
+      Choose two UTF-8 CSV or TSV files. Match an item ID, a quantity and optionally a location in
+      each file.
+    </li>
+    <li>
+      Review missing or extra items, changes and offsetting differences. Fix blank IDs, invalid
+      quantities or ambiguous duplicates in your source files. Review rows stay off the worksheet.
+    </li>
+    <li>
+      Create a blind worksheet. Send only that HTML file to the person counting. It contains item
+      IDs and locations, with no expected or previous quantities. Share it privately.
+    </li>
+    <li>
+      Ask the counter to open the worksheet in a browser and return its JSON file. Import it into
+      this comparison. After closing the app, reopen the same files with exactly the same matching
+      choices first.
+    </li>
+    <li>
+      Export the filtered CSV to review decisions. The return file checks the comparison identity.
+      It cannot verify who counted. No inventory system is updated.
+    </li>
+  </ol>
+  <p>
+    Use consistent stock cutoffs and units. Opposing differences can have several causes. Confirm
+    them before making adjustments.
+  </p>
+  <button class="primary" data-close>Got it</button>
+</dialog>
+<dialog id="handoff" aria-labelledby="sheetTitle">
+  <h2 id="sheetTitle">Create a blind worksheet</h2>
+  <p id="scope"></p>
+  <p>
+    The worksheet includes IDs and locations only. It omits both sets of quantities, differences and
+    filenames. Review those identifiers before sharing.
+  </p>
+  <p>
+    Open the HTML file in a browser on the counting device. Bring the downloaded JSON back here
+    using <b>Import counts</b>.
+  </p>
+  <div class="buttons">
+    <button id="download" class="primary">Download worksheet</button
+    ><button data-close>Cancel</button>
+  </div>
+</dialog>
+<dialog id="details" aria-labelledby="rowTitle">
+  <h2 id="rowTitle"></h2>
+  <div id="detailText"></div>
+  <button class="primary" data-close>Close</button>
+</dialog>

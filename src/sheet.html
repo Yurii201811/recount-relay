@@ -1,0 +1,31 @@
+<header>
+  <div class="wrap bar">{{logo}}<span class="offline">Offline worksheet</span></div>
+</header>
+<main class="wrap compact">
+  <p class="eyebrow">Independent count</p>
+  <h1>Blind recount</h1>
+  <p>
+    Count each item at the listed location. Enter 0 for an empty bin. Leave unchecked items blank.
+    Use a decimal point for fractions.
+  </p>
+  <div class="actions">
+    <strong id="done" role="status"></strong
+    ><button id="return" class="primary" disabled>Download counts</button>
+  </div>
+  <p id="notice" role="alert" hidden></p>
+  <p class="explain">
+    Send the downloaded JSON file back to the reviewer. Save it before closing this page. Answers
+    stay in memory only.
+  </p>
+  <input
+    type="search"
+    id="find"
+    aria-label="Search item or location"
+    placeholder="Search item or location"
+  />
+  <div id="tasks"></div>
+  <div class="pager">
+    <span id="position"></span>
+    <div class="buttons"><button id="prev">Previous</button><button id="next">Next</button></div>
+  </div>
+</main>
