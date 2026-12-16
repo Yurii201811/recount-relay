@@ -1,15 +1,16 @@
 # Changelog
 
-## Unreleased
+## [0.1.2] - 2026-12-16
 
-- Resume a blind count from a previously downloaded JSON file. Preview the
-  change, keep existing entries and jump to a blank or conflicting task.
-  The `relay/1` format remains compatible with v0.1.1.
-- Fix local file reads in WebKit for the sample, inventory exports and returns.
-  Exercise the offline handoff in Chromium, Firefox and WebKit in CI.
+### Added
 
-- Show the number of outstanding recounts in the review summary after partial
-  or complete returns. A disagreement counts as a completed recount.
+- Resume a blind count from your own saved JSON. Preview the changes before filling blanks, preserve existing entries and jump to the first blank or a conflicting task.
+- Restore counts saved with v0.1.1 in a new worksheet for the same comparison. The `relay/1` format is unchanged.
+
+### Fixed
+
+- Show the number of outstanding items after a partial or complete return. A count of zero and a count that disagrees with the export both count as completed work.
+- Open the sample, inventory exports and returned files reliably from a local HTML file in WebKit.
 
 ## [0.1.1] - 2026-12-16
 
@@ -27,4 +28,5 @@
 - Create an offline blind worksheet and import partial returns into the matching comparison.
 - Export the filtered review as CSV with counts and outcomes.
 
+[0.1.2]: https://github.com/Yurii201811/recount-relay/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Yurii201811/recount-relay/compare/v0.1.0...v0.1.1
