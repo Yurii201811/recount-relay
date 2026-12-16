@@ -48,7 +48,7 @@ try {
   const filtered = await save(page, 'Export CSV', 'changes.csv');
   assert.equal((await readFile(filtered, 'utf8')).trim().split('\n').length, 3);
   await click(page, 'Details for 00142 A-01');
-  await page.getByText('after.csv · records 4 · quantity 42').waitFor();
+  await page.getByText('after.csv · record 4 · quantity 42').waitFor();
   await click(page, 'Close');
   await click(page, 'Create blind worksheet');
   const sheet = await save(page, 'Download worksheet', 'sheet.html');
@@ -117,6 +117,25 @@ try {
     await readFile(other, 'utf8'),
     /142881|142883|142880|private-other-field|old\.csv|latest\.tsv|personal/,
   );
+  await click(page, 'Close files');
+  // A real TSV header can have commas. A blank first line is not the header.
+  const previous = await csv('early.tsv', '\uFEFF\r\nItem, variant\tQuantity\r\n011\t1\r\n');
+  const current = await csv('late.csv', '\nItem;Quantity\n011;9\n');
+  await page.locator('#old').setInputFiles(previous);
+  await page.locator('#new').setInputFiles(current);
+  await page.locator('#key0').selectOption('Item, variant');
+  await click(page, 'Compare counts');
+  await page.getByText('+8', { exact: true }).waitFor();
+  assert.equal(await page.locator('#range').innerText(), '1 row');
+  await click(page, 'Details for 011');
+  await page.getByText('early.tsv · record 2 · quantity 1').waitFor();
+  await click(page, 'Close');
+  await click(page, 'Close files');
+  const ambiguous = await csv('unclear.csv', 'SKU,code;Quantity\n011,A;1');
+  await page.locator('#old').setInputFiles(ambiguous);
+  await page.locator('#new').setInputFiles(current);
+  await page.getByText(/Before file: Ambiguous separators/).waitFor();
+  assert.ok(await page.locator('#mapping').isHidden());
   await click(page, 'Close files');
   const scriptText = '</script><em>sample</em>';
   const a = await csv('a.csv', 'Item,Qty\n' + scriptText + ',1');

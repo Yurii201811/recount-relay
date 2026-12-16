@@ -1,6 +1,6 @@
 {
   "name": "recount-relay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Compare inventory exports and exchange offline blind recount worksheets.",
   "private": true,
   "type": "module",

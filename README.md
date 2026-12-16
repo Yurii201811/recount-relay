@@ -42,7 +42,7 @@ Choose **Compare your files**, select a before and after export and check the co
 
 ### Files and limits
 
-- Use UTF-8 CSV or TSV with unique headers. Commas, semicolons and tabs are detected from the first line. Export Excel workbooks as CSV first.
+- Use UTF-8 CSV or TSV with unique headers. Empty lines are skipped. The parser checks the first nonempty record for commas, semicolons or tabs. When it finds several candidates, it checks up to 12 records for consistent column counts. If the choice is still ambiguous, quote any field containing separator characters. Export Excel workbooks as CSV first.
 - IDs are text. Spaces, case and leading zeros matter. Use a decimal point without thousands separators, up to 18 integer digits and six fractional digits. Recounts must be nonnegative.
 - Each input supports up to 24 MiB, 150,000 data records, 2,048 columns and 3 million cells. IDs and locations are limited to 256 characters. Available device memory still matters.
 - **Export CSV** includes every page matching your current filter and search. Import ID columns as text in your spreadsheet to keep leading zeros. The report prefixes potentially formula-like text with an apostrophe.
