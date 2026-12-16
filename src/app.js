@@ -66,6 +66,31 @@ function mayLeave() {
     )
   );
 }
+// Some browsers cannot read File objects in a blob worker opened from disk.
+// Read in the owning page, transfer the buffers, and keep parsing off the UI thread.
+async function sendFiles(type, selected) {
+  const target = worker;
+  const label = (i) => (type === 'import' ? 'Return file' : i ? 'After' : 'Before');
+  try {
+    for (const [i, file] of selected.entries()) {
+      if (file.size > MAX_BYTES) throw Error(label(i) + ' exceeds the 24 MiB limit.');
+    }
+    const documents = await Promise.all(
+      selected.map(async (file, i) => {
+        try {
+          return { name: file.name, bytes: await file.arrayBuffer() };
+        } catch {
+          throw Error('Could not read ' + label(i).toLowerCase() + '. Select the file again.');
+        }
+      }),
+    );
+    // The user may have closed the comparison or chosen new files during the read.
+    if (worker !== target) return;
+    target.postMessage({ type, files: documents }, documents.map((file) => file.bytes));
+  } catch (error) {
+    if (worker === target) receive({ type: 'error', message: error.message });
+  }
+}
 function load(pair) {
   clearTimeout(timer);
   worker?.terminate();
@@ -86,7 +111,8 @@ function load(pair) {
     notify('Could not process the files. Try a current desktop browser or a smaller export.', true);
   };
   worker.onmessage = ({ data: m }) => receive(m);
-  send('load', { files: pair });
+  if (pair) sendFiles('load', pair);
+  else send('load');
 }
 $('choose').onclick = () => {
   if (!mayLeave()) return;
@@ -368,7 +394,7 @@ $('reply').onchange = () => {
   const file = $('reply').files[0];
   if (file) {
     busy('Checking return file…');
-    send('import', { file });
+    sendFiles('import', [file]);
   }
   $('reply').value = '';
 };

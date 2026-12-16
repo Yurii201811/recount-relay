@@ -20,8 +20,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:browser
+      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
+      - name: Test the offline worksheet and reviewer in each engine
+        run: |
+          for engine in chromium firefox webkit; do
+            echo "Testing $engine"
+            RECOUNT_BROWSER="$engine" npm run test:browser
+          done
       - name: Check reproducible build
         run: |
           sha256sum dist/Recount-Relay.html > "$RUNNER_TEMP/checksums"

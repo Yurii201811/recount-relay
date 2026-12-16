@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { MAX_BYTES } from './src/core.mjs';
 const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const version = JSON.parse(read('package.json')).version;
 const literal = (x) => JSON.stringify(x).replaceAll('<', '\\u003c');
@@ -19,12 +20,13 @@ ${read('LICENSE')}-->
 <body>
 `;
 const brand = read('src/logo.html');
-const shared = read('src/shared.js');
+const shared = read('src/shared.js') + `const MAX_BYTES = ${MAX_BYTES};\n`;
 const sheet =
   head('Blind recount · Recount Relay') +
   read('src/sheet.html').replace('{{logo}}', brand) +
   '<script type="application/json" id="packet">__PACKET__</script>\n<script>\n' +
   shared +
+  read('src/resume.mjs').replaceAll('export ', '') +
   read('src/sheet.js') +
   '\n</script></body></html>';
 const page =

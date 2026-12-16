@@ -8,14 +8,19 @@
     Count each item at the listed location. Enter 0 for an empty bin. Leave unchecked items blank.
     Use a decimal point for fractions.
   </p>
-  <div class="actions">
-    <strong id="done" role="status"></strong
-    ><button id="return" class="primary" disabled>Download counts</button>
+  <div class="count-summary">
+    <strong id="done" role="status"></strong>
+    <button id="jump" class="link">First blank</button>
+  </div>
+  <div class="save-counts">
+    <button id="resume">Resume from file</button>
+    <input type="file" id="saved" accept=".json,application/json" hidden />
+    <button id="return" class="primary" disabled>Download counts</button>
   </div>
   <p id="notice" role="alert" hidden></p>
   <p class="explain">
-    Send the downloaded JSON file back to the reviewer. Save it before closing this page. Answers
-    stay in memory only.
+    Download your counts before closing. Keep the JSON file to resume here or send it to the
+    reviewer. This worksheet has no autosave.
   </p>
   <input
     type="search"
@@ -25,7 +30,19 @@
   />
   <div id="tasks"></div>
   <div class="pager">
-    <span id="position"></span>
+    <span id="position" role="status"></span>
     <div class="buttons"><button id="prev">Previous</button><button id="next">Next</button></div>
   </div>
 </main>
+<dialog id="preview" aria-labelledby="resumeTitle" aria-describedby="resumeSummary resumeNote">
+  <h2 id="resumeTitle">Resume this count?</h2>
+  <p id="resumeSummary"></p>
+  <p id="resumeNote">
+    Use only your own saved counts. The file matches this worksheet, but it cannot identify
+    who counted. Entries already on this page will stay as they are.
+  </p>
+  <div class="buttons">
+    <button id="cancel" autofocus>Cancel</button>
+    <button id="restore" class="primary">Restore counts</button>
+  </div>
+</dialog>

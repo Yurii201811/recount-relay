@@ -6,9 +6,9 @@ let inputs,
   loadedCounts = 0;
 const read = async (file, i) => {
   const label = i ? 'After' : 'Before';
-  if (file.size > MAX_BYTES) throw Error(`${label} exceeds the 24 MiB limit.`);
+  if (file.bytes.byteLength > MAX_BYTES) throw Error(`${label} exceeds the 24 MiB limit.`);
   try {
-    const bytes = await file.arrayBuffer();
+    const { bytes } = file;
     const hash = await digest(bytes);
     const data = parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     return { ...data, name: file.name, hash };
@@ -38,7 +38,12 @@ function view(filter, search) {
 self.onmessage = async ({ data: m }) => {
   try {
     if (m.type === 'load') {
-      const files = m.files || samples.map((s, i) => new File([s], i ? 'after.csv' : 'before.csv'));
+      const files =
+        m.files ||
+        samples.map((s, i) => ({
+          name: i ? 'after.csv' : 'before.csv',
+          bytes: new TextEncoder().encode(s).buffer,
+        }));
       inputs = await Promise.all(files.map(read));
       postMessage({
         type: 'loaded',
@@ -74,8 +79,9 @@ self.onmessage = async ({ data: m }) => {
       if (!sheet.tasks.length) throw Error('No items need a recount.');
       postMessage({ type: 'worksheet', sheet });
     } else if (m.type === 'import') {
-      if (m.file.size > MAX_BYTES) throw Error('Return file is too large.');
-      const reply = JSON.parse(await m.file.text());
+      const bytes = m.files[0].bytes;
+      if (bytes.byteLength > MAX_BYTES) throw Error('Return file is too large.');
+      const reply = JSON.parse(new TextDecoder().decode(bytes));
       loadedCounts = applyAnswers(result, scope, reply);
       postMessage({ type: 'imported', loadedCounts });
     }

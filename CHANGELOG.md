@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Resume a blind count from a previously downloaded JSON file. Preview the
+  change, keep existing entries and jump to a blank or conflicting task.
+  The `relay/1` format remains compatible with v0.1.1.
+- Fix local file reads in WebKit for the sample, inventory exports and returns.
+  Exercise the offline handoff in Chromium, Firefox and WebKit in CI.
+
 - Show the number of outstanding recounts in the review summary after partial
   or complete returns. A disagreement counts as a completed recount.
 

@@ -1,12 +1,15 @@
 // Exercise the distributed file without a web server, with networking disabled.
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
-const browser = await chromium.launch();
+const engine = process.env.RECOUNT_BROWSER || 'chromium';
+const browsers = { chromium, firefox, webkit };
+if (!Object.hasOwn(browsers, engine)) throw Error('Use chromium, firefox or webkit.');
+const browser = await browsers[engine].launch();
 const work = await mkdtemp(join(tmpdir(), 'recount-relay-'));
 const errors = [],
   requests = [];
@@ -53,6 +56,7 @@ try {
   await click(page, 'Create blind worksheet');
   const sheet = await save(page, 'Download worksheet', 'sheet.html');
   const workerPage = await context.newPage();
+  workerPage.setDefaultTimeout(7000);
   await workerPage.setViewportSize({ width: 390, height: 850 });
   await open(workerPage, sheet);
   await fits(workerPage);
@@ -83,6 +87,46 @@ try {
   if (process.argv.includes('--screenshots'))
     await workerPage.screenshot({ path: 'docs/worksheet.png', fullPage: true });
   const returned = await save(workerPage, 'Download counts', 'counts.json');
+  // The counter can leave, reopen the blank file and preview their own saved progress.
+  await workerPage.reload();
+  await workerPage.getByText('0 of 6 counted').waitFor();
+  const loadSaved = (file) => workerPage.locator('#saved').setInputFiles(file);
+  const preview = workerPage.getByRole('dialog', { name: 'Resume this count?' });
+  await loadSaved(returned);
+  await preview.waitFor();
+  await fits(workerPage);
+  assert.equal(await first.inputValue(), '');
+  await click(workerPage, 'Cancel');
+  assert.equal(await first.inputValue(), '');
+  await loadSaved(returned);
+  await click(workerPage, 'Restore counts');
+  await workerPage.getByText('2 of 6 counted').waitFor();
+  assert.equal(await first.inputValue(), '42');
+  assert.equal(await workerPage.getByLabel(/00732/).inputValue(), '0');
+  await click(workerPage, 'First blank');
+  assert.ok(await workerPage.getByLabel(/00307/).evaluate((el) => el === document.activeElement));
+  await loadSaved(returned);
+  await workerPage.getByText(/already on this worksheet/).waitFor();
+  assert.ok(await preview.isHidden());
+  const returnedData = JSON.parse(await readFile(returned, 'utf8'));
+  const conflict = join(work, 'conflict.json');
+  const edited = { ...returnedData, counts: ['42', '8', null, null, '99', null] };
+  await writeFile(conflict, JSON.stringify(edited));
+  await workerPage.locator('#find').fill('A-01');
+  await loadSaved(conflict);
+  await click(workerPage, 'Show task 5');
+  const zero = workerPage.getByLabel(/00732/);
+  assert.ok(await zero.evaluate((el) => el === document.activeElement));
+  assert.equal(await zero.inputValue(), '0');
+  assert.equal(await workerPage.getByLabel(/00307/).inputValue(), '');
+  const wrong = join(work, 'wrong.json');
+  await writeFile(wrong, JSON.stringify({ ...returnedData, scope: 'other' }));
+  await loadSaved(wrong);
+  await workerPage.getByText(/this exact worksheet/).waitFor();
+  assert.deepEqual(
+    JSON.parse(await readFile(await save(workerPage, 'Download counts', 'same.json'), 'utf8')),
+    returnedData,
+  );
   await page.locator('#reply').setInputFiles(returned);
   await page.getByText('Agrees with after').waitFor();
   await page.getByText('Different count').waitFor();
@@ -91,13 +135,20 @@ try {
   assert.match(await page.locator('#subhead').innerText(), /^4 to check · 2 recounted/);
   await page.locator('#filter').selectOption('pending');
   await page.getByText('1–4 of 4 rows').waitFor();
-  // A second counter returns just the remaining items, including a disagreement.
+  // A separate session covers the remaining items, including a disagreement.
   await open(workerPage, sheet);
   await workerPage.getByLabel(/00307/).fill('30.000000');
   await workerPage.getByLabel(/00142.*B-03/).fill('1.01');
   await workerPage.getByLabel(/01254/).fill('4');
   await workerPage.getByLabel(/00824/).fill('25');
   const remainder = await save(workerPage, 'Download counts', 'remainder.json');
+  await loadSaved(returned);
+  await click(workerPage, 'Restore counts');
+  await workerPage.getByText('6 of 6 counted').waitFor();
+  assert.ok(await workerPage.getByRole('button', { name: 'First blank' }).isDisabled());
+  const combined = await save(workerPage, 'Download counts', 'combined.json');
+  const complete = JSON.parse(await readFile(combined, 'utf8'));
+  assert.deepEqual(complete.counts, ['42', '30.000000', '1.01', '4', '0', '25']);
   await page.locator('#reply').setInputFiles(remainder);
   await page.getByText('1–6 of 6 rows').waitFor();
   assert.match(await page.locator('#subhead').innerText(), /^0 to check · 6 recounted/);
@@ -180,7 +231,7 @@ try {
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
   console.log(
-    'Offline browser check passed: mobile layout, filters, CSV, worksheet, import, scope mismatch, 100,000 rows and no HTTP requests.',
+    'Offline browser check passed: mobile layout, filters, CSV, worksheet, resume, import, scope mismatch, 100,000 rows and no HTTP requests.',
   );
 } finally {
   await browser.close();
