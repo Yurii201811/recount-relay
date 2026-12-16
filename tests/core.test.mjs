@@ -34,6 +34,68 @@ test('handles the header BOM, quoted delimiters, double quotes, Unicode and mult
   assert.deepEqual(parse('Name\tN\r001\t12').rows, [['001', '12']]);
   assert.deepEqual(parse('id,n\n"x,y",\n').rows, [['x,y', '']]);
 });
+test('skips empty leading lines before a TSV or semicolon header', () => {
+  for (const separator of ['\t', ';', ',']) {
+    for (const newline of ['\n', '\r', '\r\n']) {
+      const source =
+        '\uFEFF' +
+        newline.repeat(2) +
+        'ID' +
+        separator +
+        'Quantity' +
+        newline +
+        '011' +
+        separator +
+        '1';
+      assert.deepEqual(parse(source), { headers: ['ID', 'Quantity'], rows: [['011', '1']] });
+    }
+  }
+});
+
+test('uses consistent record widths when header punctuation is misleading', () => {
+  assert.deepEqual(parse('Item, variant\tQuantity\n011\t1'), {
+    headers: ['Item, variant', 'Quantity'],
+    rows: [['011', '1']],
+  });
+  assert.deepEqual(parse('Item, code, label;Quantity\nA;2\nB;3').headers, [
+    'Item, code, label',
+    'Quantity',
+  ]);
+  assert.deepEqual(parse('Item; variant,Quantity\nB,2').headers, ['Item; variant', 'Quantity']);
+  assert.deepEqual(parse('ID, name\tQuantity\n"one, two"\t12\nY\t42').rows, [
+    ['one, two', '12'],
+    ['Y', '42'],
+  ]);
+  assert.deepEqual(parse('"Item,\nvariant"\tQuantity\nA\t0').headers, [
+    'Item,\nvariant',
+    'Quantity',
+  ]);
+  assert.deepEqual(parse('Item, variant\tQuantity\nA, red\t1\nB\t2').rows, [
+    ['A, red', '1'],
+    ['B', '2'],
+  ]);
+});
+
+test('quoted field edges disambiguate consistently punctuated data', () => {
+  for (const [input, expected] of [
+    ['"SKU",Description; size,Qty\n001,Hat; M,2', ['001', 'Hat; M', '2']],
+    ['SKU,Description; size,Qty\n001,Hat; M,"2"', ['001', 'Hat; M', '2']],
+    ['SKU;Description, size;Qty\n"0""01";Hat, M;2', ['0"01', 'Hat, M', '2']],
+    ['SKU\tDescription, size\tQty\n"001"\tHat, M\t2', ['001', 'Hat, M', '2']],
+  ])
+    assert.deepEqual(parse(input).rows, [expected]);
+});
+
+test('refuses ambiguous separators and still validates records after sampling', () => {
+  assert.throws(() => parse('A,B;C\n1,2;3'), /Ambiguous separators/);
+  assert.throws(() => parse('A,B;C\nX;2\nY,4'), /Inconsistent columns/);
+  assert.throws(
+    () => parse('Name, variant\tQuantity\n' + 'A\t1\n'.repeat(12) + 'B\t1\t2'),
+    /Record 14/,
+  );
+  assert.deepEqual(parse('"A,B";C\n"1,2";3').rows, [['1,2', '3']]);
+});
+
 test('malformed input is rejected instead of shifting columns', () => {
   for (const bad of [
     '',

@@ -33,6 +33,7 @@ const aliases = {
   site: /^(location|bin|site|warehouse|depot|shelf)$/i,
   value: /^(qty|quantity|on hand|count|stock|balance|amount|quantity on hand|counted)$/i,
 };
+const rowLabel = (size) => num(size) + (size === 1 ? ' row' : ' rows');
 const countTasks = () => summary.changed + summary.added + summary.missing;
 const send = (type, data = {}) => worker.postMessage({ type, ...data });
 function busy(text) {
@@ -108,7 +109,7 @@ function prepare() {
     const group = node('fieldset');
     group.append(
       node('legend', i ? 'After' : 'Before'),
-      node('small', f.name + ' · ' + num(f.size) + ' rows'),
+      node('small', f.name + ' · ' + rowLabel(f.size)),
     );
     for (const [key, label] of Object.entries(names)) {
       const line = node('label', label);
@@ -173,7 +174,7 @@ function showResult() {
   $('sources').replaceChildren();
   for (const [i, file] of files.entries()) {
     const section = node('span');
-    section.append(node('b', file.name), node('small', num(file.size) + ' rows'));
+    section.append(node('b', file.name), node('small', rowLabel(file.size)));
     if (i) $('sources').append(node('span', '→', 'arrow'));
     $('sources').append(section);
   }
@@ -242,7 +243,7 @@ function inspect(r) {
       node(
         'p',
         records.length
-          ? `${name} · records ${records.slice(0, 40).join(', ')}${records.length > 40 ? '…' : ''} · quantity ${value ?? 'requires review'}`
+          ? `${name} · ${records.length === 1 ? 'record' : 'records'} ${records.slice(0, 40).join(', ')}${records.length > 40 ? '…' : ''} · quantity ${value ?? 'requires review'}`
           : `No matching record in ${name}.`,
       ),
     );
@@ -274,7 +275,10 @@ function render(m) {
   $('rows').replaceChildren();
   const text = [num(countTasks()) + ' to check', num(loaded) + ' recounted'];
   if (summary.review) text.push(num(summary.review) + ' excluded for review');
-  if (sums) text.push(num(summary.sums) + ' repeated keys summed');
+  if (sums)
+    text.push(
+      num(summary.sums) + (summary.sums === 1 ? ' repeated key summed' : ' repeated keys summed'),
+    );
   $('subhead').textContent = text.join(' · ');
   for (const r of m.rows) {
     const tr = node('tr');
@@ -322,9 +326,10 @@ function render(m) {
   $('offsetFilter').textContent =
     $('filter').value === 'offset' ? 'Show differences' : 'Show locations';
   $('empty').hidden = !!m.total;
-  $('range').textContent = m.total
-    ? `${num(m.start + 1)}–${num(m.start + m.rows.length)} of ${num(m.total)} rows`
-    : '0 rows';
+  $('range').textContent =
+    m.total > 1
+      ? `${num(m.start + 1)}–${num(m.start + m.rows.length)} of ${rowLabel(m.total)}`
+      : rowLabel(m.total);
   $('prev').disabled = !m.start;
   $('next').disabled = m.start + m.rows.length >= m.total;
   $('csv').disabled = !m.total;
@@ -351,7 +356,7 @@ for (const [id, step] of [
   };
 $('send').onclick = () => {
   $('scope').textContent =
-    `All ${num(countTasks())} added, missing and changed rows will be included, regardless of the current filter. Unchanged and review rows are excluded.`;
+    `The worksheet includes ${rowLabel(countTasks())}, regardless of the current filter. Only added, missing and changed items are included.`;
   $('handoff').showModal();
 };
 $('download').onclick = () => {

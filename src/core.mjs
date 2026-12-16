@@ -3,20 +3,64 @@ export const MAX_BYTES = 24 * 1024 * 1024;
 const MAX_ROWS = 150000;
 const MAX_CELLS = 3000000;
 
+// Sample logical records, including a quoted newline in a header as field text.
+// Empty lines are skipped here and by the full parser. The full parse still
+// validates every record, even when only one separator appears in the header.
 function detect(text) {
+  const candidates = [',', ';', '\t'];
+  const rows = [];
+  const boundaries = new Set();
+  let counts = [0, 0, 0];
   let quoted = false;
-  const counts = new Map([
-    [',', 0],
-    [';', 0],
-    ['\t', 0],
-  ]);
-  for (const c of text) {
-    if (c === '"') quoted = !quoted;
+  let hasValue = false;
+  for (let i = 0; i <= text.length && rows.length < 12; i++) {
+    const c = i === text.length ? '\n' : text[i];
+    if (!quoted && (c === '\r' || c === '\n')) {
+      if (!hasValue) continue;
+      rows.push(counts);
+      if (rows.length === 1 && counts.filter(Boolean).length < 2) break;
+      hasValue = false;
+      counts = [0, 0, 0];
+      continue;
+    }
+    hasValue = true;
+    if (c === '"') {
+      if (quoted && text[i + 1] === '"') {
+        i++;
+        continue;
+      }
+      // The outside edge of a quoted field must touch the separator
+      // or a record boundary. A comma after a closing quote rules out TSV.
+      const neighbor = quoted ? text[i + 1] : text[i - 1];
+      if (neighbor && neighbor !== '\r' && neighbor !== '\n') boundaries.add(neighbor);
+      quoted = !quoted;
+      continue;
+    }
     if (quoted) continue;
-    if (c === '\r' || c === '\n') break;
-    if (counts.has(c)) counts.set(c, counts.get(c) + 1);
+    const marker = candidates.indexOf(c);
+    if (marker !== -1) counts[marker]++;
   }
-  return [...counts].sort((a, b) => b[1] - a[1])[0][0];
+  if (!rows.length) return ',';
+  const possible = candidates
+    .map((separator, i) => ({
+      separator,
+      count: rows[0][i],
+      consistent: rows.every((record) => record[i] === rows[0][i]),
+    }))
+    .filter((shape) => shape.count > 0);
+  if (possible.length <= 1) return possible[0]?.separator ?? ',';
+  const matches = possible.filter(
+    (shape) =>
+      shape.consistent &&
+      (!boundaries.size || (boundaries.size === 1 && boundaries.has(shape.separator))),
+  );
+  if (matches.length === 1) return matches[0].separator;
+  if (matches.length > 1) {
+    throw Error(
+      'Ambiguous separators. Quote fields containing commas, tabs or semicolons and try again.',
+    );
+  }
+  throw Error('Inconsistent columns. Check separators and quotes in the first records.');
 }
 
 export function parse(text) {
