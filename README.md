@@ -5,9 +5,9 @@
 
 Compare two inventory exports, give a second person a blind recount worksheet and check the counts they send back. Both people work offline in a browser. Each needs just one HTML file.
 
-[**Try the sample**](https://yurii201811.github.io/demos/recount-relay/) · **[Download Recount Relay](https://github.com/Yurii201811/recount-relay/releases/latest/download/Recount-Relay.html)** · [Release notes and checksum](https://github.com/Yurii201811/recount-relay/releases/latest) · [Why this workflow](docs/design.md)
+[**Try the sample**](https://yurii201811.github.io/demos/recount-relay/) · **[Download Recount Relay v0.1.2](https://github.com/Yurii201811/recount-relay/releases/download/v0.1.2/Recount-Relay.html)** · [Release notes and checksum](https://github.com/Yurii201811/recount-relay/releases/tag/v0.1.2) · [Why this workflow](docs/design.md)
 
-**Using v0.1.1?** After importing counts, use **To recount** for the remaining rows. The headline in that version can still show the original total. If opening a local copy fails in WebKit, try Chromium or Firefox. The [development build](#development) fixes both issues and adds [worksheet recovery](#pause-a-count-and-return-later).
+**New in v0.1.2** · [Resume a saved worksheet](#pause-a-count-and-return-later), jump to the first blank and see the correct number of outstanding rows after a partial return. Local files now open in WebKit as well as Chromium and Firefox.
 
 ![Inventory comparison showing four quantity changes, one added item, one missing item and a repeated key](docs/comparison.png)
 
@@ -22,7 +22,7 @@ One part is down six units in bin A-01 and up six in B-03. A total by item would
 5. Back in Recount Relay, choose **Import counts** and select the JSON file. The row should say **Agrees with after**. Use **To recount** to see the five outstanding rows.
 
 <details>
-<summary>See the development worksheet at phone width</summary>
+<summary>See the worksheet at phone width</summary>
 
 <img src="docs/worksheet.png" width="340" alt="Blind recount worksheet with two quantities entered by the counter and four blank fields">
 
@@ -30,7 +30,7 @@ One part is down six units in bin A-01 and up six in B-03. A total by item would
 
 ## Pause a count and return later
 
-Use a worksheet created with the [development build](#development). There is no automatic save.
+Use a worksheet created with v0.1.2 or later. Download your counts before closing the page. There is no automatic save.
 
 1. Choose **Download counts** before a break. Keep the blank worksheet HTML and the downloaded JSON together.
 2. Reopen the HTML, choose **Resume from file** and select your own saved JSON. Check how many entries it will fill. Choose **Restore counts** or cancel without changing the sheet.

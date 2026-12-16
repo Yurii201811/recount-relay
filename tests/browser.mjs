@@ -40,6 +40,8 @@ try {
     );
   await open(page, 'dist/Recount-Relay.html');
   await page.getByText('1–7 of 7 rows').waitFor();
+  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  await page.getByText('Recount Relay · v' + version, { exact: true }).waitFor();
   await fits(page);
   if (process.argv.includes('--screenshots'))
     await page.screenshot({ path: 'docs/comparison.png', fullPage: true });
