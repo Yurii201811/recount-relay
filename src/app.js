@@ -273,7 +273,7 @@ function inspect(r) {
 }
 function render(m) {
   $('rows').replaceChildren();
-  const text = [num(countTasks()) + ' to check', num(loaded) + ' recounted'];
+  const text = [num(countTasks() - loaded) + ' to check', num(loaded) + ' recounted'];
   if (summary.review) text.push(num(summary.review) + ' excluded for review');
   if (sums)
     text.push(

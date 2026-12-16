@@ -88,6 +88,21 @@ try {
   await page.getByText('Different count').waitFor();
   assert.equal(await page.locator('#rows tr').count(), 2);
   await fits(page);
+  assert.match(await page.locator('#subhead').innerText(), /^4 to check · 2 recounted/);
+  await page.locator('#filter').selectOption('pending');
+  await page.getByText('1–4 of 4 rows').waitFor();
+  // A second counter returns just the remaining items, including a disagreement.
+  await open(workerPage, sheet);
+  await workerPage.getByLabel(/00307/).fill('30.000000');
+  await workerPage.getByLabel(/00142.*B-03/).fill('1.01');
+  await workerPage.getByLabel(/01254/).fill('4');
+  await workerPage.getByLabel(/00824/).fill('25');
+  const remainder = await save(workerPage, 'Download counts', 'remainder.json');
+  await page.locator('#reply').setInputFiles(remainder);
+  await page.getByText('1–6 of 6 rows').waitFor();
+  assert.match(await page.locator('#subhead').innerText(), /^0 to check · 6 recounted/);
+  await page.locator('#filter').selectOption('pending');
+  await page.getByText('0 rows', { exact: true }).waitFor();
   await page.setViewportSize({ width: 1280, height: 860 });
   page.on('dialog', (d) => d.accept());
   await click(page, 'Compare your files');

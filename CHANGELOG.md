@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Show the number of outstanding recounts in the review summary after partial
+  or complete returns. A disagreement counts as a completed recount.
+
 ## [0.1.1] - 2026-12-16
 
 ### Fixed
