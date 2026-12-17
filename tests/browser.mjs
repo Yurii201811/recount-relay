@@ -230,6 +230,22 @@ try {
   await page.getByText('1–25 of 100,000 rows').waitFor();
   await click(page, 'Next');
   await page.getByText('26–50 of 100,000 rows').waitFor();
+  // Search and click before the debounce expires, while the old results are visible.
+  await page.evaluate(() => {
+    const search = document.getElementById('search');
+    search.value = '99999';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('next').click();
+  });
+  await page.getByText('1 row', { exact: true }).waitFor();
+  assert.equal(await page.locator('#rows tr').count(), 1);
+  await page.getByRole('button', { name: 'Details for 99999' }).waitFor();
+  assert.ok(await page.locator('#prev').isDisabled());
+  assert.ok(await page.locator('#next').isDisabled());
+  assert.ok(await page.locator('#csv').isEnabled());
+  await page.locator('#search').fill('');
+  await page.getByText('1–25 of 100,000 rows').waitFor();
+  assert.ok(await page.locator('#next').isEnabled());
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
   console.log(
