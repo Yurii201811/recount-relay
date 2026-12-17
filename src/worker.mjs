@@ -65,6 +65,7 @@ self.onmessage = async ({ data: m }) => {
       const matches = view(m.filter, m.search);
       postMessage({
         type: 'page',
+        request: m.request,
         rows: matches.slice(m.start, m.start + 25),
         total: matches.length,
         start: m.start,

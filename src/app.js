@@ -25,6 +25,7 @@ let worker,
   mapping,
   sums,
   page = 0,
+  pageRequest = 0,
   loaded = 0,
   timer;
 const names = { key: 'Item ID', site: 'Location', value: 'Quantity' };
@@ -42,6 +43,7 @@ function busy(text) {
 }
 function clear() {
   clearTimeout(timer);
+  pageRequest++;
   worker?.terminate();
   worker = files = mapping = summary = null;
   loaded = 0;
@@ -93,6 +95,7 @@ async function sendFiles(type, selected) {
 }
 function load(pair) {
   clearTimeout(timer);
+  pageRequest++;
   worker?.terminate();
   mapping = summary = null;
   $('mapping').hidden = $('results').hidden = true;
@@ -181,6 +184,7 @@ function query() {
   return { filter: $('filter').value, search: $('search').value, start: page };
 }
 function refresh(filter) {
+  clearTimeout(timer);
   if (filter) {
     $('filter').value = filter;
     $('search').value = '';
@@ -188,7 +192,8 @@ function refresh(filter) {
   for (const button of $('metrics').children) {
     button.setAttribute('aria-pressed', String(button.dataset.key === $('filter').value));
   }
-  send('page', query());
+  $('prev').disabled = $('next').disabled = true;
+  send('page', { ...query(), request: ++pageRequest });
 }
 function select(filter) {
   page = 0;
@@ -223,6 +228,7 @@ function showResult() {
   select(countTasks() || summary.review ? 'differences' : 'all');
 }
 function receive(m) {
+  if (m.type === 'page' && m.request !== pageRequest) return;
   busy('');
   if (m.type === 'error') {
     notify(m.message, true);
@@ -367,7 +373,10 @@ $('filter').onchange = () => {
 $('offsetFilter').onclick = () => select($('filter').value === 'offset' ? 'differences' : 'offset');
 $('search').oninput = () => {
   clearTimeout(timer);
+  // The old page may still be on screen while the new search is queued.
+  pageRequest++;
   page = 0;
+  $('prev').disabled = $('next').disabled = true;
   timer = setTimeout(() => refresh(), 120);
 };
 for (const [id, step] of [
@@ -376,7 +385,6 @@ for (const [id, step] of [
 ])
   $(id).onclick = () => {
     page += step;
-    $('prev').disabled = $('next').disabled = true;
     refresh();
     $('filter').scrollIntoView({ block: 'nearest' });
   };
